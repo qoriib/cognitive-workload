@@ -64,7 +64,7 @@ TASK_FEATURE_COLS: set[str] = {
 
 MODALITY_GUIDE: dict[str, tuple[str, str]] = {
     "EEG": ("Brain waves (EEG)", "Electrical signals from the forehead area during focus."),
-    "fNIRS": ("Forehead oxygen (fNIRS)", "Blood flow and oxygen shifts in the front of the brain."),
+    "fNIRS": ("Forehead oxygen (fNIRS)", "Blood flow and oxygen shifts in front of the brain."),
     "ECG": ("Heart rhythm (ECG)", "Electrical heartbeats recorded during the session."),
     "EDA": ("Skin response (EDA)", "Small electrical shifts on the skin linked to tension."),
     "RIP": ("Breathing pattern (RIP)", "Chest and breathing movement across the session."),

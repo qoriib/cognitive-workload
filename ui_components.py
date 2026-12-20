@@ -55,7 +55,6 @@ def render_class_guide(class_names: dict[int, str]) -> None:
                 st.badge(label, color=badge_color)
                 st.caption(desc)
 
-
 def render_upload_cards(
     required_modalities: list[str],
     needs_task: bool,
@@ -78,7 +77,7 @@ def render_upload_cards(
         items.append((mod, title, desc, f"D1_S1_{mod}.csv"))
 
     uploaded_by_slot: dict[str, Any] = {}
-    cols_per_row = min(4, max(1, len(items)))
+    cols_per_row = 2
 
     for start in range(0, len(items), cols_per_row):
         row_cols = st.columns(cols_per_row, gap="medium")
@@ -133,26 +132,68 @@ def render_results(
             st.metric("Most common level", dominant_label, "Dominant workload")
 
     c_left, c_right = st.columns(2, gap="large")
+
+    order_labels = ["Minimal", "Moderate", "High"]
+    counts = (
+        df_result["pred_label"]
+        .value_counts()
+        .reindex(order_labels, fill_value=0)
+        .reset_index()
+    )
+    counts.columns = ["Workload", "Slices"]
+
     with c_left:
         st.markdown("**Workload distribution**")
-        counts = df_result["pred_label"].value_counts().sort_index()
-        st.bar_chart(
-            counts,
+        bar_chart = (
+            alt.Chart(counts)
+            .mark_bar(color="#0068c9", cornerRadiusTopLeft=3, cornerRadiusTopRight=3)
+            .encode(
+                x=alt.X("Workload:N", sort=order_labels, title=None, axis=alt.Axis(labelAngle=0)),
+                y=alt.Y("Slices:Q", title="Slices", axis=alt.Axis(tickMinStep=1)),
+                tooltip=[
+                    alt.Tooltip("Workload:N", title="Workload"),
+                    alt.Tooltip("Slices:Q", title="Slices"),
+                ],
+            )
+            .properties(height=220)
+        )
+        st.altair_chart(
+            bar_chart,
+            width="stretch",
             alt="Bar chart showing how many 3-second slices fell into each cognitive workload level",
         )
+
     with c_right:
         st.markdown("**Workload timeline**")
         timeline_df = pd.DataFrame(
-            {"Workload level": df_result["pred_class"].to_numpy()},
-            index=pd.Index(df_result["trial_idx"] + 1, name="Slice"),
+            {
+                "Slice": (df_result["trial_idx"] + 1).to_numpy(),
+                "Level": df_result["pred_class"].to_numpy(),
+            }
         )
-        _scaled_line_chart(
-            timeline_df,
-            x_title="Slice",
-            y_title="Level",
-            alt_text="Line chart showing predicted cognitive workload level across consecutive 3-second slices",
-            y_domain=[0, 2],
-            y_ticks=[0, 1, 2],
+        line_chart = (
+            alt.Chart(timeline_df)
+            .mark_line(color="#0068c9", strokeWidth=2, point=True)
+            .encode(
+                x=alt.X("Slice:Q", title="Slice", axis=alt.Axis(tickMinStep=1)),
+                y=alt.Y(
+                    "Level:Q",
+                    title="Level",
+                    scale=alt.Scale(domain=[0, 2]),
+                    axis=alt.Axis(values=[0, 1, 2], format="d"),
+                ),
+                tooltip=[
+                    alt.Tooltip("Slice:Q", title="Slice"),
+                    alt.Tooltip("Level:Q", title="Level"),
+                ],
+            )
+            .properties(height=220)
+            .interactive()
+        )
+        st.altair_chart(
+            line_chart,
+            width="stretch",
+            alt="Line chart showing predicted cognitive workload level across consecutive 3-second slices",
         )
 
     if preview_fnirs:

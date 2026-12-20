@@ -23,8 +23,7 @@ from ui_components import (
     render_upload_cards,
 )
 
-st.set_page_config(page_title=APP_TITLE, layout="wide")
-
+st.set_page_config(page_title=APP_TITLE, layout="centered")
 
 @st.cache_resource
 def load_model_artifact():
@@ -114,7 +113,7 @@ if has_upload:
             df_result, df_export = run_inference(model, df_z, feature_cols, include_task=needs_task)
             render_results(df_result, df_export, preview_signals, preview_fnirs, window_sec)
 
-st.space("medium")
+st.space("small")
 st.caption(
     "Note: This tool is for academic exploration only and is not a medical or clinical diagnostic device. "
     "Ensure uploaded biosignals are anonymized."
