@@ -4,7 +4,7 @@ import numpy as np
 import pandas as pd
 import sklearn
 import streamlit as st
-from config import APP_TITLE, DEFAULT_CLASS_NAMES, MODALITY_GUIDE, MODEL_CANDIDATES, WINDOW_SEC
+from config import APP_TITLE, DEFAULT_CLASS_NAMES, MODALITY_GUIDE, MODEL_PATH, WINDOW_SEC
 from raw_ingest import (
     apply_within_subject_zscore,
     extract_windows_searchsorted,
@@ -28,15 +28,14 @@ st.set_page_config(page_title=APP_TITLE, layout="centered")
 
 @st.cache_resource
 def load_model_artifact():
-    found_path = next((p for p in MODEL_CANDIDATES if os.path.exists(p)), None)
-    if found_path is None:
-        return None, "No saved model was found in the `models/` folder."
+    if not os.path.exists(MODEL_PATH):
+        return None, f"Saved model was not found at `{MODEL_PATH}`."
     try:
-        with open(found_path, "rb") as f:
+        with open(MODEL_PATH, "rb") as f:
             return pickle.load(f), None
     except (TypeError, pickle.UnpicklingError):
         return None, (
-            f"Could not open `{found_path}` because the installed library version "
+            f"Could not open `{MODEL_PATH}` because the installed library version "
             f"does not match the model file (current: {sklearn.__version__}, target: 1.6.1)."
         )
 

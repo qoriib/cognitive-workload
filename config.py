@@ -7,10 +7,7 @@ APP_SUBTITLE = (
     "(analyzed in 3-second slices)."
 )
 
-MODEL_CANDIDATES: list[str] = [
-    os.path.join("models", "decision_tree_workload.joblib"),
-    os.path.join("models", "decision_tree_bio_top15.joblib"),
-]
+MODEL_PATH: str = os.path.join("models", "decision_tree_workload.pkl")
 
 WINDOW_SEC = 3.0
 
