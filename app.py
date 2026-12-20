@@ -1,5 +1,5 @@
 import os
-import joblib
+import pickle
 import numpy as np
 import pandas as pd
 import sklearn
@@ -25,14 +25,16 @@ from ui_components import (
 
 st.set_page_config(page_title=APP_TITLE, layout="centered")
 
+
 @st.cache_resource
 def load_model_artifact():
     found_path = next((p for p in MODEL_CANDIDATES if os.path.exists(p)), None)
     if found_path is None:
         return None, "No saved model was found in the `models/` folder."
     try:
-        return joblib.load(found_path), None
-    except TypeError:
+        with open(found_path, "rb") as f:
+            return pickle.load(f), None
+    except (TypeError, pickle.UnpicklingError):
         return None, (
             f"Could not open `{found_path}` because the installed library version "
             f"does not match the model file (current: {sklearn.__version__}, target: 1.6.1)."
