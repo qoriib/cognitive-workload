@@ -45,7 +45,7 @@ def render_header() -> None:
 
 
 def render_class_guide(class_names: dict[int, str]) -> None:
-    st.subheader("Workload level guide", anchor=False)
+    st.subheader("Workload Level Guide", anchor=False)
     cols = st.columns(3, gap="medium")
     for idx, cls_id in enumerate(sorted(CLASS_DESCRIPTIONS.keys())):
         short_tag, desc, badge_color = CLASS_DESCRIPTIONS[cls_id]
@@ -61,7 +61,7 @@ def render_upload_cards(
     needs_task: bool,
     sample_bundle: dict[str, str],
 ) -> dict[str, Any]:
-    st.subheader("Upload signal files", anchor=False)
+    st.subheader("Signal Data", anchor=False)
 
     items: list[tuple[str, str, str, str]] = []
     if needs_task:
@@ -108,7 +108,6 @@ def render_upload_cards(
 
     return uploaded_by_slot
 
-
 def render_results(
     df_result: pd.DataFrame,
     df_export: pd.DataFrame,
@@ -117,7 +116,7 @@ def render_results(
     window_sec: float,
 ) -> None:
     st.space("small")
-    st.subheader("Session summary", anchor=False)
+    st.subheader("Session Summary", anchor=False)
 
     dominant_label = str(df_result["pred_label"].mode().iloc[0])
     completeness_pct = float(df_result["bio_valid_ratio"].mean() * 100.0)
@@ -133,76 +132,73 @@ def render_results(
         with st.container(border=True):
             st.metric("Most common level", dominant_label, "Dominant workload")
 
-    tab_charts, tab_table = st.tabs(["Charts & signals", "Slice breakdown"])
-
-    with tab_charts:
-        c_left, c_right = st.columns(2, gap="large")
-        with c_left:
-            st.markdown("**Workload distribution**")
-            counts = df_result["pred_label"].value_counts().sort_index()
-            st.bar_chart(
-                counts,
-                alt="Bar chart showing how many 3-second slices fell into each cognitive workload level",
-            )
-        with c_right:
-            st.markdown("**Workload timeline**")
-            timeline_df = pd.DataFrame(
-                {"Workload level (0=Minimal, 1=Moderate, 2=High)": df_result["pred_class"].to_numpy()},
-                index=pd.Index(df_result["trial_idx"] + 1, name="Slice"),
-            )
-            _scaled_line_chart(
-                timeline_df,
-                x_title="Slice",
-                y_title="Level",
-                alt_text="Line chart showing predicted cognitive workload level across consecutive 3-second slices",
-                y_domain=[0, 2],
-                y_ticks=[0, 1, 2],
-            )
-
-        if preview_fnirs:
-            st.markdown("**Forehead oxygen (fNIRS)**")
-            df_fnirs = pd.DataFrame(preview_fnirs).sort_index()
-            df_fnirs.index.name = "Timestamp"
-            _scaled_line_chart(
-                df_fnirs,
-                x_title="Time (s)",
-                y_title="Value",
-                alt_text="Line chart of forehead oxygen (fNIRS) channels scaled to data range",
-            )
-
-        if preview_signals:
-            st.markdown("**Other uploaded biosignals**")
-            df_bio = pd.DataFrame(preview_signals).sort_index()
-            df_bio.index.name = "Timestamp"
-            _scaled_line_chart(
-                df_bio,
-                x_title="Time (s)",
-                y_title="Value",
-                alt_text="Line chart of downsampled raw biosignal channels scaled to data range",
-            )
-
-    with tab_table:
-        df_view = pd.DataFrame({
-            "Slice": df_result["trial_idx"] + 1,
-            "Time (s)": np.round(df_result["Timestamp"], 2),
-            "Usable (%)": (df_result["bio_valid_ratio"] * 100).round(0).astype(int),
-            "Workload": df_result["pred_label"],
-            "Note": df_result["indikasi_kognitif"],
-        })
-        st.dataframe(
-            df_view,
-            width="stretch",
-            hide_index=True,
-            alt="Table of predicted cognitive workload level and note for each 3-second slice",
-            column_config={
-                "Usable (%)": st.column_config.ProgressColumn(
-                    "Usable (%)",
-                    min_value=0,
-                    max_value=100,
-                    format="%d%%",
-                ),
-            },
+    c_left, c_right = st.columns(2, gap="large")
+    with c_left:
+        st.markdown("**Workload distribution**")
+        counts = df_result["pred_label"].value_counts().sort_index()
+        st.bar_chart(
+            counts,
+            alt="Bar chart showing how many 3-second slices fell into each cognitive workload level",
         )
+    with c_right:
+        st.markdown("**Workload timeline**")
+        timeline_df = pd.DataFrame(
+            {"Workload level": df_result["pred_class"].to_numpy()},
+            index=pd.Index(df_result["trial_idx"] + 1, name="Slice"),
+        )
+        _scaled_line_chart(
+            timeline_df,
+            x_title="Slice",
+            y_title="Level",
+            alt_text="Line chart showing predicted cognitive workload level across consecutive 3-second slices",
+            y_domain=[0, 2],
+            y_ticks=[0, 1, 2],
+        )
+
+    if preview_fnirs:
+        st.markdown("**Forehead oxygen (fNIRS)**")
+        df_fnirs = pd.DataFrame(preview_fnirs).sort_index()
+        df_fnirs.index.name = "Timestamp"
+        _scaled_line_chart(
+            df_fnirs,
+            x_title="Time (s)",
+            y_title="Value",
+            alt_text="Line chart of forehead oxygen (fNIRS) channels scaled to data range",
+        )
+
+    if preview_signals:
+        st.markdown("**Other uploaded biosignals**")
+        df_bio = pd.DataFrame(preview_signals).sort_index()
+        df_bio.index.name = "Timestamp"
+        _scaled_line_chart(
+            df_bio,
+            x_title="Time (s)",
+            y_title="Value",
+            alt_text="Line chart of downsampled raw biosignal channels scaled to data range",
+        )
+
+    st.subheader("Breakdown Details", anchor=False)
+    df_view = pd.DataFrame({
+        "Slice": df_result["trial_idx"] + 1,
+        "Time (s)": np.round(df_result["Timestamp"], 2),
+        "Usable (%)": (df_result["bio_valid_ratio"] * 100).round(0).astype(int),
+        "Workload": df_result["pred_label"],
+        "Note": df_result["indikasi_kognitif"],
+    })
+    st.dataframe(
+        df_view,
+        width="stretch",
+        hide_index=True,
+        alt="Table of predicted cognitive workload level and note for each 3-second slice",
+        column_config={
+            "Usable (%)": st.column_config.ProgressColumn(
+                "Usable (%)",
+                min_value=0,
+                max_value=100,
+                format="%d%%",
+            ),
+        },
+    )
 
     st.download_button(
         "Download full report",
