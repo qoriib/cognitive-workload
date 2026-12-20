@@ -52,10 +52,11 @@ feature_cols = list(artifact.get("selected_bio_features") or artifact["feature_c
 required_modalities = get_required_modalities(feature_cols)
 needs_task = model_requires_task_file(feature_cols)
 
-render_header(window_sec)
+render_header()
 
 sample_bundle = generate_sample_csv_bundle(required_modalities, include_task=needs_task)
 uploaded_by_slot = render_upload_cards(required_modalities, needs_task, sample_bundle)
+render_class_guide(DEFAULT_CLASS_NAMES)
 
 active_bio_slots = [m for m in required_modalities if uploaded_by_slot.get(m) is not None]
 task_file = uploaded_by_slot.get("task_results") if needs_task else None
@@ -73,6 +74,7 @@ if has_upload:
 
         modality_arrays = {}
         preview_signals: dict[str, pd.Series] = {}
+        preview_fnirs: dict[str, pd.Series] = {}
 
         for mod in active_bio_slots:
             ts_arr, ch_dict = load_biosignal_csv(
@@ -86,12 +88,15 @@ if has_upload:
 
             if ts_arr.size > 0 and ch_dict:
                 step = max(1, ts_arr.size // 300)
-                ch_name, ch_arr = next(iter(ch_dict.items()))
-                label_mod = MODALITY_GUIDE.get(mod, (mod, ""))[0]
-                preview_signals[f"{label_mod} ({ch_name})"] = pd.Series(
-                    ch_arr[::step],
-                    index=np.round(ts_arr[::step], 2),
-                )
+                idx_ts = np.round(ts_arr[::step], 2)
+                if mod == "fNIRS":
+                    for ch_name, ch_arr in ch_dict.items():
+                        clean_ch = ch_name.replace("fNIRS_", "").replace("_", " ").title()
+                        preview_fnirs[clean_ch] = pd.Series(ch_arr[::step], index=idx_ts)
+                else:
+                    _, ch_arr = next(iter(ch_dict.items()))
+                    label_mod = MODALITY_GUIDE.get(mod, (mod, ""))[0]
+                    preview_signals[label_mod] = pd.Series(ch_arr[::step], index=idx_ts)
 
         if not needs_task:
             df_tasks = generate_windows_from_modality_arrays(modality_arrays, window_sec=window_sec)
@@ -107,10 +112,9 @@ if has_upload:
             )
             df_z = apply_within_subject_zscore(df_win, feature_cols=feature_cols)
             df_result, df_export = run_inference(model, df_z, feature_cols, include_task=needs_task)
-            render_results(df_result, df_export, preview_signals, window_sec)
+            render_results(df_result, df_export, preview_signals, preview_fnirs, window_sec)
 
 st.space("medium")
-render_class_guide(DEFAULT_CLASS_NAMES)
 st.caption(
     "Note: This tool is for academic exploration only and is not a medical or clinical diagnostic device. "
     "Ensure uploaded biosignals are anonymized."

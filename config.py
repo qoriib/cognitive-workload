@@ -21,9 +21,9 @@ DEFAULT_CLASS_NAMES: dict[int, str] = {
 }
 
 CLASS_DESCRIPTIONS: dict[int, tuple[str, str, str]] = {
-    0: ("Minimal", "Calm or resting state with the lightest attention demand.", "green"),
-    1: ("Moderate", "Steady focus with a medium level of mental workload.", "orange"),
-    2: ("High", "Heavy effort requiring strong concentration and memory.", "red"),
+    0: ("Minimal", "Calm or resting state with very light attention demand.", "green"),
+    1: ("Moderate", "Steady focus with a moderate level of mental workload.", "orange"),
+    2: ("High", "Heavy effort requiring deep focus and active memory.", "red"),
 }
 
 MODALITIES: dict[str, list[str]] = {
@@ -37,7 +37,6 @@ MODALITIES: dict[str, list[str]] = {
 
 BIOSIGNAL_MODALITIES: list[str] = list(MODALITIES.keys())
 
-# Normalize duplicate modality prefixes (e.g., fNIRS_red_AF7 -> fNIRS_red_AF7, EDA -> EDA_EDA)
 RAW_TO_INTERNAL_CHANNEL: dict[str, dict[str, str]] = {
     mod: {
         col: f"{mod}_{col[len(mod) + 1:] if col.startswith(f'{mod}_') else col}"

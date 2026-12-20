@@ -1,11 +1,45 @@
 from __future__ import annotations
 from typing import Any
+import altair as alt
 import numpy as np
 import pandas as pd
 import streamlit as st
 from config import APP_SUBTITLE, APP_TITLE, CLASS_DESCRIPTIONS, MODALITY_GUIDE
 
-def render_header(window_sec: float) -> None:
+def _scaled_line_chart(
+    df: pd.DataFrame,
+    x_title: str,
+    y_title: str,
+    alt_text: str,
+    y_domain: list[float] | None = None,
+    y_ticks: list[int] | None = None,
+) -> None:
+    df_long = df.reset_index().melt(id_vars=df.index.name or "index", var_name="Signal", value_name="Value")
+    x_col = df.index.name or "index"
+
+    y_scale = alt.Scale(domain=y_domain) if y_domain is not None else alt.Scale(zero=False)
+    y_axis = alt.Axis(values=y_ticks) if y_ticks is not None else alt.Axis()
+
+    chart = (
+        alt.Chart(df_long)
+        .mark_line(strokeWidth=2)
+        .encode(
+            x=alt.X(f"{x_col}:Q", scale=alt.Scale(zero=False), title=x_title),
+            y=alt.Y("Value:Q", scale=y_scale, axis=y_axis, title=y_title),
+            color=alt.Color("Signal:N", legend=alt.Legend(orient="bottom", title=None)),
+            tooltip=[
+                alt.Tooltip(f"{x_col}:Q", title=x_title),
+                alt.Tooltip("Signal:N", title="Signal"),
+                alt.Tooltip("Value:Q", title=y_title, format=".4f"),
+            ],
+        )
+        .properties(height=280)
+        .interactive()
+    )
+    st.altair_chart(chart, width="stretch", alt=alt_text)
+
+
+def render_header() -> None:
     st.title(APP_TITLE, anchor=False, text_alignment="center")
     st.caption(APP_SUBTITLE, text_alignment="center")
 
@@ -20,6 +54,7 @@ def render_class_guide(class_names: dict[int, str]) -> None:
             with st.container(border=True):
                 st.badge(label, color=badge_color)
                 st.caption(desc)
+
 
 def render_upload_cards(
     required_modalities: list[str],
@@ -36,7 +71,6 @@ def render_upload_cards(
             "Response times and accuracy per trial.",
             "D1_S1_task_results.csv",
         ))
-
     for mod in required_modalities:
         title, desc = MODALITY_GUIDE.get(
             mod, (f"{mod} signal", "Body sensor recording.")
@@ -74,10 +108,12 @@ def render_upload_cards(
 
     return uploaded_by_slot
 
+
 def render_results(
     df_result: pd.DataFrame,
     df_export: pd.DataFrame,
     preview_signals: dict[str, pd.Series],
+    preview_fnirs: dict[str, pd.Series],
     window_sec: float,
 ) -> None:
     st.space("small")
@@ -112,18 +148,37 @@ def render_results(
             st.markdown("**Workload timeline**")
             timeline_df = pd.DataFrame(
                 {"Workload level (0=Minimal, 1=Moderate, 2=High)": df_result["pred_class"].to_numpy()},
-                index=df_result["trial_idx"] + 1,
+                index=pd.Index(df_result["trial_idx"] + 1, name="Slice"),
             )
-            st.line_chart(
+            _scaled_line_chart(
                 timeline_df,
-                alt="Line chart showing predicted cognitive workload level across consecutive 3-second slices",
+                x_title="Slice",
+                y_title="Level",
+                alt_text="Line chart showing predicted cognitive workload level across consecutive 3-second slices",
+                y_domain=[0, 2],
+                y_ticks=[0, 1, 2],
+            )
+
+        if preview_fnirs:
+            st.markdown("**Forehead oxygen (fNIRS)**")
+            df_fnirs = pd.DataFrame(preview_fnirs).sort_index()
+            df_fnirs.index.name = "Timestamp"
+            _scaled_line_chart(
+                df_fnirs,
+                x_title="Time (s)",
+                y_title="Value",
+                alt_text="Line chart of forehead oxygen (fNIRS) channels scaled to data range",
             )
 
         if preview_signals:
-            st.markdown("**Uploaded biosignal movement**")
-            st.line_chart(
-                pd.DataFrame(preview_signals).sort_index(),
-                alt="Line chart of downsampled raw biosignal channels over session timestamps",
+            st.markdown("**Other uploaded biosignals**")
+            df_bio = pd.DataFrame(preview_signals).sort_index()
+            df_bio.index.name = "Timestamp"
+            _scaled_line_chart(
+                df_bio,
+                x_title="Time (s)",
+                y_title="Value",
+                alt_text="Line chart of downsampled raw biosignal channels scaled to data range",
             )
 
     with tab_table:
@@ -149,31 +204,8 @@ def render_results(
             },
         )
 
-    present_classes = (
-        df_result[["pred_class", "pred_label"]]
-        .drop_duplicates()
-        .sort_values("pred_class")
-        .reset_index(drop=True)
-    )
-    unique_interps = (
-        df_result[["indikasi_kognitif", "penjelasan_psikologi"]]
-        .drop_duplicates()
-        .reset_index(drop=True)
-    )
-
-    with st.expander("What the detected levels and notes mean", expanded=True):
-        st.markdown("**Workload levels in this session:**")
-        for _, row in present_classes.iterrows():
-            cls_id = int(row["pred_class"])
-            desc = CLASS_DESCRIPTIONS.get(cls_id, ("", "Cognitive workload level.", "blue"))[1]
-            st.markdown(f"- **{row['pred_label']}:** {desc}")
-
-        st.markdown("**Session notes:**")
-        for _, row in unique_interps.iterrows():
-            st.markdown(f"- **{row['indikasi_kognitif']}:** {row['penjelasan_psikologi']}")
-
     st.download_button(
-        "Download full report (CSV)",
+        "Download full report",
         data=df_export.to_csv(index=False).encode("utf-8"),
         file_name="cognitive_workload_report.csv",
         mime="text/csv",
